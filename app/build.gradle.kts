@@ -27,6 +27,7 @@ android {
 }
 
 dependencies {
+    implementation("androidx.activity:activity-ktx:1.13.1")
     // Camera
     val cameraVersion = "1.6.2"
 
