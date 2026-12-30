@@ -4,7 +4,7 @@ name: RustQR Pro Android Build
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [master]
 
 jobs:
   build:
