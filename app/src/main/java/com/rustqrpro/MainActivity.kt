@@ -3,6 +3,7 @@ package com.rustqrpro
 
 import android.Manifest
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.Gravity
@@ -16,7 +17,6 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.google.mlkit.vision.barcode.BarcodeScanner
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -35,13 +35,15 @@ class MainActivity : ComponentActivity() {
     private val cameraExecutor = Executors.newSingleThreadExecutor()
     private val processing = AtomicBoolean(false)
 
+    private val cameraPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) startCamera()
+            else resultText.text = "Camera permission is required."
+        }
+
     private var camera: Camera? = null
     private var torchEnabled = false
     private var lastScannedValue = ""
-
-    companion object {
-        private const val CAMERA_PERMISSION_CODE = 100
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -57,11 +59,7 @@ class MainActivity : ComponentActivity() {
         if (hasCameraPermission()) {
             startCamera()
         } else {
-            ActivityCompat.requestPermissions(
-                this,
-                arrayOf(Manifest.permission.CAMERA),
-                CAMERA_PERMISSION_CODE
-            )
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
         }
     }
 
@@ -241,26 +239,6 @@ class MainActivity : ComponentActivity() {
             "Turn Flashlight OFF"
         } else {
             "Turn Flashlight ON"
-        }
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(
-            requestCode,
-            permissions,
-            grantResults
-        )
-
-        if (requestCode == CAMERA_PERMISSION_CODE) {
-            if (hasCameraPermission()) {
-                startCamera()
-            } else {
-                resultText.text = "Camera permission is required."
-            }
         }
     }
 
