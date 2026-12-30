@@ -2,6 +2,10 @@
 package com.rustqrpro
 
 import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.app.AlertDialog
+import android.content.ActivityNotFoundException
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.pm.PackageManager
@@ -26,7 +30,13 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        init {
+            System.loadLibrary("qr_engine")
+        }
+    }
 
+    private external fun nativeValidateUrl(input: String): Boolean
     private lateinit var previewView: PreviewView
     private lateinit var resultText: TextView
     private lateinit var torchButton: Button
@@ -196,8 +206,7 @@ class MainActivity : ComponentActivity() {
                                 lastScannedValue = value
 
                                 runOnUiThread {
-                                    resultText.text =
-                                        "QR detected:\n$value"
+                                    handleScannedValue(value)
                                 }
                             }
                         }
@@ -222,6 +231,65 @@ class MainActivity : ComponentActivity() {
             }
 
         }, ContextCompat.getMainExecutor(this))
+    }
+
+
+    private fun handleScannedValue(value: String) {
+        val uri = Uri.parse(value)
+        val scheme = uri.scheme?.lowercase()
+        val host = uri.host?.lowercase()
+
+       if (!nativeValidateUrl(value)) {
+            resultText.text = "QR content:\n$value"
+            return
+        }
+
+        if (host.isNullOrBlank()) {
+            resultText.text = "Invalid web address:\n$value"
+            return
+        }
+
+        val shortenedDomains = listOf(
+            "bit.ly", "tinyurl.com", "t.co",
+            "is.gd", "cutt.ly", "shorturl.at"
+        )
+
+        val suspicious =
+            scheme != "https" ||
+            host.startsWith("xn--") ||
+            uri.encodedUserInfo != null ||
+            host.matches(Regex("\\d{1,3}(\\.\\d{1,3}){3}")) ||
+            shortenedDomains.any {
+                host == it || host.endsWith(".$it")
+            }
+
+        if (suspicious) {
+            AlertDialog.Builder(this)
+                .setTitle("Check this link")
+                .setMessage(
+                    "This link has one or more warning signs. " +
+                    "Only continue if you trust its source.\n\n$value"
+                )
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Open anyway") { _, _ ->
+                    openInBrowser(uri)
+                }
+                .show()
+        } else {
+            openInBrowser(uri)
+        }
+    }
+
+    private fun openInBrowser(uri: Uri) {
+        try {
+            startActivity(
+                Intent(Intent.ACTION_VIEW, uri)
+            )
+        } catch (e: ActivityNotFoundException) {
+            resultText.text = "No browser is available to open this link."
+        } catch (e: Exception) {
+            resultText.text = "Could not open this link."
+        }
     }
 
     private fun toggleTorch() {

@@ -1,4 +1,6 @@
-
+use jni::JNIEnv;
+use jni::objects::{JObject, JString};
+use jni::sys::jboolean;
 use image::ImageReader;
 use rqrr::PreparedImage;
 use url::Url;
@@ -47,6 +49,23 @@ pub fn validate_url(input: &str) -> bool {
                 && parsed.password().is_none()
         }
         Err(_) => false,
+    }
+}
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_rustqrpro_MainActivity_nativeValidateUrl(
+    mut env: JNIEnv,
+    _this: JObject,
+    input: JString,
+) -> jboolean {
+    let input: String = match env.get_string(&input) {
+        Ok(value) => value.into(),
+        Err(_) => return 0,
+    };
+
+    if validate_url(&input) {
+        1
+    } else {
+        0
     }
 }
 
